@@ -1,0 +1,1279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="CSS text-box-trim and text-box-edge explained: live before/after demos of every value, a runtime font-metrics diagram, and browser support from caniuse.com.">
+<meta name="color-scheme" content="light dark">
+<title>Trimming the Text Box</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:ital,wght@0,400..700;1,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&display=swap">
+
+<style>
+/* ---------- tokens: light is the base; both dark states redefine only tokens ---------- */
+:root{
+  --paper:#EDEFF3;
+  --surface:#FBFBFD;
+  --surface-2:#E3E7EE;
+  --ink:#14171E;
+  --ink-2:#4F5765;
+  --ink-3:#79818F;
+  --rule:#D1D6DF;
+  --rule-strong:#B7BEC9;
+  --blue:#1B44E8;
+  --blue-soft:rgba(27,68,232,.10);
+  --mag:#C60068;
+  --mag-band:rgba(198,0,104,.12);
+  --mag-line:rgba(198,0,104,.55);
+  --good:#0A7247;
+  --good-bg:rgba(10,114,71,.12);
+  --bad:#B4342A;
+  --bad-bg:rgba(180,52,42,.12);
+  --warn:#7E5300;
+  --warn-bg:rgba(126,83,0,.14);
+  --btn-ink:#FFFFFF;
+  --shadow:0 1px 2px rgba(20,23,30,.06), 0 8px 24px -14px rgba(20,23,30,.28);
+
+  --sans:"Familjen Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --serif:"Newsreader", Georgia, "Times New Roman", serif;
+  --mono:"IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+
+  --demo-lh:1.6;
+  --col:70ch;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0C0F14;
+    --surface:#141922;
+    --surface-2:#1D242F;
+    --ink:#E7EBF2;
+    --ink-2:#9AA4B3;
+    --ink-3:#727C8B;
+    --rule:#252D39;
+    --rule-strong:#38424F;
+    --blue:#8AA0FF;
+    --blue-soft:rgba(138,160,255,.14);
+    --mag:#FF6FAE;
+    --mag-band:rgba(255,111,174,.15);
+    --mag-line:rgba(255,111,174,.6);
+    --good:#4ED3A0;
+    --good-bg:rgba(78,211,160,.14);
+    --bad:#FF8A7D;
+    --bad-bg:rgba(255,138,125,.14);
+    --warn:#E8B44F;
+    --warn-bg:rgba(232,180,79,.14);
+    --btn-ink:#0C0F14;
+    --shadow:0 1px 2px rgba(0,0,0,.5), 0 8px 26px -16px rgba(0,0,0,.8);
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0C0F14;
+  --surface:#141922;
+  --surface-2:#1D242F;
+  --ink:#E7EBF2;
+  --ink-2:#9AA4B3;
+  --ink-3:#727C8B;
+  --rule:#252D39;
+  --rule-strong:#38424F;
+  --blue:#8AA0FF;
+  --blue-soft:rgba(138,160,255,.14);
+  --mag:#FF6FAE;
+  --mag-band:rgba(255,111,174,.15);
+  --mag-line:rgba(255,111,174,.6);
+  --good:#4ED3A0;
+  --good-bg:rgba(78,211,160,.14);
+  --bad:#FF8A7D;
+  --bad-bg:rgba(255,138,125,.14);
+  --warn:#E8B44F;
+  --warn-bg:rgba(232,180,79,.14);
+  --btn-ink:#0C0F14;
+  --shadow:0 1px 2px rgba(0,0,0,.5), 0 8px 26px -16px rgba(0,0,0,.8);
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:var(--serif);
+  font-optical-sizing:auto;
+  font-size:clamp(1rem,.96rem + .18vw,1.075rem);
+  line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important;scroll-behavior:auto !important}}
+
+/* ---------- page grid: one reading column with wider breakout tracks ---------- */
+.page{
+  display:grid;
+  grid-template-columns:
+    [full-start] minmax(1rem,1fr)
+    [wide-start] minmax(0,3.5rem)
+    [main-start] min(var(--col),100%) [main-end]
+    minmax(0,3.5rem) [wide-end]
+    minmax(1rem,1fr) [full-end];
+  row-gap:1.15rem;
+  padding-block:0 6rem;
+}
+.page>*{grid-column:main}
+.page>.wide{grid-column:wide}
+.page>.full{grid-column:full}
+
+/* ---------- type ---------- */
+h1,h2,h3,h4{font-family:var(--sans);font-weight:600;text-wrap:balance;margin:0;line-height:1.14}
+h1{font-size:clamp(2.5rem,1.5rem + 4.4vw,4.4rem);letter-spacing:-.025em}
+h2{font-size:clamp(1.6rem,1.25rem + 1.5vw,2.2rem);letter-spacing:-.018em;padding-block-start:3.2rem}
+h3{font-size:clamp(1.12rem,1.02rem + .45vw,1.35rem);letter-spacing:-.01em;padding-block-start:1.5rem}
+h4{font-size:.95rem;letter-spacing:-.005em}
+p{margin:0}
+a{color:var(--blue);text-underline-offset:3px;text-decoration-thickness:1px}
+strong{font-weight:650}
+.eyebrow{font-family:var(--mono);font-size:.7rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3)}
+.lede{font-size:clamp(1.1rem,1rem + .55vw,1.38rem);line-height:1.5;color:var(--ink-2)}
+.note{font-family:var(--sans);font-size:.86rem;line-height:1.55;color:var(--ink-3)}
+.kicker{font-family:var(--sans);font-size:.95rem;color:var(--ink-2);line-height:1.55}
+code,kbd{font-family:var(--mono);font-size:.86em;background:var(--surface-2);padding:.12em .34em;border-radius:3px;color:var(--ink)}
+ul,ol{margin:0;padding-inline-start:1.25rem;display:flex;flex-direction:column;gap:.5rem}
+li::marker{color:var(--ink-3)}
+hr{border:0;border-top:1px solid var(--rule);margin:2.6rem 0 0}
+
+/* ---------- hero ---------- */
+.hero{
+  grid-column:full;
+  border-bottom:1px solid var(--rule);
+  background:linear-gradient(to bottom, var(--blue-soft), transparent 60%), var(--paper);
+  padding-block:clamp(2.5rem,6vw,4.5rem) 2.75rem;
+  margin-bottom:1rem;
+}
+.hero__in{width:min(var(--col),calc(100% - 2rem));margin-inline:auto;display:flex;flex-direction:column;gap:1.15rem}
+.hero h1 .em{font-family:var(--serif);font-weight:400;font-style:italic;color:var(--mag);letter-spacing:-.01em}
+.stats{display:flex;flex-wrap:wrap;gap:.5rem .55rem;font-family:var(--mono);font-size:.72rem;letter-spacing:.02em}
+.stat{border:1px solid var(--rule-strong);border-radius:100px;padding:.3rem .7rem;color:var(--ink-2);background:var(--surface)}
+.stat b{color:var(--ink);font-weight:600}
+
+/* ---------- support probe ---------- */
+.probe{
+  display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;
+  font-family:var(--sans);font-size:.9rem;color:var(--ink);
+  border:1px solid var(--rule);border-radius:10px;
+  background:var(--surface);padding:.75rem .9rem;box-shadow:var(--shadow);
+}
+.probe__dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--bad)}
+.probe [data-yes]{display:none}
+@supports (text-box-trim: trim-both){
+  .probe [data-yes]{display:inline}
+  .probe [data-no]{display:none}
+  .probe .probe__dot{background:var(--good)}
+}
+.probe--ideo .probe__dot{background:var(--warn)}
+.probe [data-iyes]{display:none}
+@supports (text-box-edge: ideographic){
+  .probe [data-iyes]{display:inline}
+  .probe [data-ino]{display:none}
+  .probe--ideo .probe__dot{background:var(--good)}
+}
+.probe__ua{font-family:var(--mono);font-size:.72rem;color:var(--ink-3)}
+
+/* ---------- panels ---------- */
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.panel__head{display:flex;align-items:baseline;justify-content:space-between;gap:.75rem;flex-wrap:wrap;padding:.7rem .95rem;border-bottom:1px solid var(--rule);background:var(--surface-2)}
+.panel__title{font-family:var(--mono);font-size:.76rem;letter-spacing:.04em;color:var(--ink-2)}
+.panel__body{padding:1.1rem .95rem;display:flex;flex-direction:column;gap:1rem}
+.panel__foot{padding:.65rem .95rem;border-top:1px solid var(--rule);background:var(--surface-2)}
+
+.stage{
+  background:repeating-linear-gradient(45deg,transparent 0 6px,var(--blue-soft) 6px 7px),var(--surface);
+  border-radius:8px;padding:1.1rem;overflow-x:auto;
+}
+.stage--plain{background:var(--surface)}
+
+/* ---------- specimen: background + inset rules reveal the box; padding stays 0 ---------- */
+.spec{
+  font-family:var(--serif);font-weight:600;
+  font-size:clamp(1.7rem,1.1rem + 2.6vw,2.8rem);
+  line-height:var(--demo-lh);
+  margin:0;padding:0;color:var(--ink);
+  background:var(--mag-band);
+  box-shadow:inset 0 2px 0 0 var(--mag-line), inset 0 -2px 0 0 var(--mag-line);
+  white-space:nowrap;
+}
+.spec--sm{font-size:clamp(1.25rem,1rem + 1.2vw,1.75rem);white-space:normal}
+.spec--cjk{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","MS Mincho",var(--serif),serif}
+
+.t-none{text-box-trim:none}
+.t-start{text-box-trim:trim-start;text-box-edge:cap alphabetic}
+.t-end{text-box-trim:trim-end;text-box-edge:cap alphabetic}
+.t-both{text-box-trim:trim-both;text-box-edge:cap alphabetic}
+
+.e-auto{text-box-trim:trim-both;text-box-edge:auto}
+.e-text{text-box-trim:trim-both;text-box-edge:text}
+.e-cap-alpha{text-box-trim:trim-both;text-box-edge:cap alphabetic}
+.e-ex-alpha{text-box-trim:trim-both;text-box-edge:ex alphabetic}
+.e-cap-text{text-box-trim:trim-both;text-box-edge:cap text}
+.e-ex-text{text-box-trim:trim-both;text-box-edge:ex text}
+.e-text-alpha{text-box-trim:trim-both;text-box-edge:text alphabetic}
+.e-ideo{text-box-trim:trim-both;text-box-edge:ideographic}
+.e-ideo-ink{text-box-trim:trim-both;text-box-edge:ideographic-ink}
+
+/* master flip, for demoing live in the room */
+.flipped .is-flippable{text-box-trim:none}
+
+/* ---------- comparison grids ---------- */
+.duo{display:grid;gap:1rem;grid-template-columns:1fr}
+@media (min-width:720px){.duo{grid-template-columns:1fr 1fr}}
+.quad{display:grid;gap:.9rem;grid-template-columns:1fr}
+@media (min-width:660px){.quad{grid-template-columns:1fr 1fr}}
+.cell{display:flex;flex-direction:column;gap:.55rem;min-width:0}
+.cell__label{font-family:var(--mono);font-size:.72rem;letter-spacing:.03em;color:var(--ink-2);display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.tag{font-family:var(--mono);font-size:.63rem;letter-spacing:.06em;text-transform:uppercase;padding:.14rem .4rem;border-radius:4px;font-weight:600}
+.tag--off{background:var(--bad-bg);color:var(--bad)}
+.tag--on{background:var(--good-bg);color:var(--good)}
+.tag--neutral{background:var(--surface-2);color:var(--ink-2)}
+
+/* ---------- code ---------- */
+pre.code{
+  margin:0;overflow-x:auto;background:var(--surface-2);
+  border:1px solid var(--rule);border-radius:8px;padding:.8rem .9rem;
+  font-family:var(--mono);font-size:.79rem;line-height:1.65;color:var(--ink);tab-size:2;
+}
+pre.code b{color:var(--mag);font-weight:600}
+pre.code i{color:var(--ink-3);font-style:normal}
+pre.code em{color:var(--blue);font-style:normal}
+
+/* ---------- controls ---------- */
+.controls{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;font-family:var(--sans);font-size:.85rem;color:var(--ink-2)}
+.controls label{display:flex;align-items:center;gap:.5rem;cursor:pointer}
+input[type=range]{accent-color:var(--blue);width:min(230px,45vw)}
+input[type=checkbox]{accent-color:var(--mag);width:1rem;height:1rem}
+.readout{font-family:var(--mono);font-size:.78rem;color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* ---------- tables ---------- */
+.tablewrap{overflow-x:auto;border:1px solid var(--rule);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:.86rem}
+th,td{text-align:left;padding:.62rem .8rem;border-bottom:1px solid var(--rule);vertical-align:top}
+thead th{font-family:var(--mono);font-size:.67rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);background:var(--surface-2);font-weight:500;white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+td code{background:transparent;padding:0;color:var(--mag)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ver{font-family:var(--mono);font-size:.8rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{display:inline-block;padding:.1rem .45rem;border-radius:4px;font-family:var(--mono);font-size:.7rem;font-weight:600}
+.pill--y{background:var(--good-bg);color:var(--good)}
+.pill--n{background:var(--bad-bg);color:var(--bad)}
+.pill--f{background:var(--warn-bg);color:var(--warn)}
+
+/* ---------- callout ---------- */
+.callout{border-inline-start:3px solid var(--mag);background:var(--surface);border-radius:0 10px 10px 0;padding:.85rem 1rem;display:flex;flex-direction:column;gap:.45rem}
+.callout--blue{border-inline-start-color:var(--blue)}
+.callout__k{font-family:var(--mono);font-size:.67rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+
+/* ---------- timeline: a real chronology, so it is ordered by ship date ---------- */
+.timeline{display:flex;flex-direction:column;gap:0;border-inline-start:1px solid var(--rule);padding-inline-start:0;margin-inline-start:.35rem;list-style:none}
+.timeline li{display:grid;grid-template-columns:auto 1fr;gap:.9rem;padding:.55rem 0;align-items:start}
+.timeline li::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--paper);border:2px solid var(--rule-strong);margin-inline-start:-5px;margin-block-start:.45rem}
+.timeline li.is-baseline::before{background:var(--good);border-color:var(--good)}
+.timeline__body{display:flex;flex-direction:column;gap:.1rem}
+.timeline__date{font-family:var(--mono);font-size:.7rem;letter-spacing:.06em;color:var(--ink-3);text-transform:uppercase}
+.timeline__what{font-family:var(--sans);font-size:.92rem;color:var(--ink-2)}
+.timeline__what b{font-weight:600;color:var(--ink)}
+
+/* ---------- real-world demo bits ---------- */
+.btn-demo{display:flex;gap:.75rem;flex-wrap:wrap;align-items:flex-start}
+.btn{
+  font-family:var(--sans);font-size:1rem;font-weight:600;line-height:1.5;
+  background:var(--blue);color:var(--btn-ink);border:0;border-radius:8px;
+  padding:.75rem 1.25rem;cursor:pointer;
+}
+.btn--trim{text-box:trim-both cap alphabetic;padding-block:.92rem}
+.btn--hack{padding-block:.6rem .9rem}
+.stack{display:flex;flex-direction:column;gap:12px}
+.stack__h{font-family:var(--sans);font-weight:600;font-size:1.5rem;line-height:1.3;background:var(--mag-band)}
+.stack__p{font-size:.95rem;line-height:1.6;color:var(--ink-2);background:var(--mag-band)}
+.stack--trim .stack__h,.stack--trim .stack__p{text-box:trim-both cap alphabetic}
+.chip{display:inline-flex;align-items:center;gap:.5rem;border:1px solid var(--rule-strong);border-radius:100px;padding:.4rem .8rem;font-family:var(--sans);font-weight:600;font-size:1rem;background:var(--surface)}
+.chip__dot{width:10px;height:10px;border-radius:50%;background:var(--mag);flex:none}
+.chip__label{background:var(--mag-band);line-height:1.7}
+.chip--trim .chip__label{text-box:trim-both cap alphabetic}
+
+/* ---------- canvas diagram ---------- */
+.anatomy-wrap{padding:.25rem}
+canvas{display:block;width:100%;max-width:100%}
+.legend{display:flex;flex-wrap:wrap;gap:.45rem 1rem;font-family:var(--mono);font-size:.69rem;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:.4rem}
+.swatch{width:14px;height:9px;border-radius:2px;display:inline-block}
+.sw-band{background:var(--mag-band);box-shadow:inset 0 0 0 1px var(--mag-line)}
+.sw-band2{background:var(--mag);opacity:.34;box-shadow:inset 0 0 0 1px var(--mag-line)}
+.sw-blue{background:var(--blue)}
+.sw-rule{background:var(--rule-strong)}
+
+/* ---------- toc + sources ---------- */
+.toc{display:grid;gap:.4rem .9rem;grid-template-columns:1fr;font-family:var(--sans);font-size:.9rem;border:1px solid var(--rule);border-radius:10px;background:var(--surface);padding:.9rem 1rem}
+@media (min-width:620px){.toc{grid-template-columns:1fr 1fr}}
+.toc a{text-decoration:none;color:var(--ink-2);display:flex;gap:.6rem}
+.toc a:hover{color:var(--blue)}
+.toc .n{font-family:var(--mono);font-size:.72rem;color:var(--ink-3);padding-block-start:.15rem}
+.srcs{display:flex;flex-direction:column;gap:.45rem;font-family:var(--sans);font-size:.86rem}
+</style>
+
+</head>
+<body>
+<div class="page">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <div class="hero__in">
+      <p class="eyebrow">CSS Inline Layout Level 3 &middot; Baseline 2026</p>
+      <h1>Trimming the <span class="em">invisible</span> space around text</h1>
+      <p class="lede">Every line of text on the web ships with padding you never asked for. <code>text-box-trim</code> removes it, so the spacing values you write finally describe the spacing people see.</p>
+      <div class="stats">
+        <span class="stat">Baseline <b>newly available</b></span>
+        <span class="stat">since <b>18 Aug 2026</b></span>
+        <span class="stat"><b>83.04%</b> global support</span>
+        <span class="stat">first shipped <b>Safari 18.2</b></span>
+      </div>
+      <p class="probe" id="probe">
+        <span class="probe__dot" aria-hidden="true"></span>
+        <span><b data-yes>This browser supports it.</b><b data-no>This browser does not support it.</b>
+        <span data-yes>Every demo below is live &mdash; what you see is real trimming.</span>
+        <span data-no>The demos below will all render untrimmed, which is itself a useful fallback test.</span></span>
+        <span class="probe__ua" id="probeDetail"></span>
+      </p>
+    </div>
+  </header>
+
+  <nav class="toc" aria-label="Contents">
+    <a href="#problem"><span class="n">01</span><span>The invisible space, and where it comes from</span></a>
+    <a href="#anatomy"><span class="n">02</span><span>Anatomy of a line box</span></a>
+    <a href="#fix"><span class="n">03</span><span>With and without, side by side</span></a>
+    <a href="#trim"><span class="n">04</span><span>Every value of text-box-trim</span></a>
+    <a href="#edge"><span class="n">05</span><span>Every value of text-box-edge</span></a>
+    <a href="#shorthand"><span class="n">06</span><span>The text-box shorthand</span></a>
+    <a href="#formal"><span class="n">07</span><span>Formal definitions</span></a>
+    <a href="#real"><span class="n">08</span><span>Three places it changes real UI</span></a>
+    <a href="#support"><span class="n">09</span><span>Browser support and release history</span></a>
+    <a href="#ship"><span class="n">10</span><span>Shipping it safely</span></a>
+    <a href="#cheat"><span class="n">11</span><span>Cheat sheet</span></a>
+    <a href="#sources"><span class="n">12</span><span>Sources</span></a>
+  </nav>
+
+  <!-- ============ 01 PROBLEM ============ -->
+  <h2 id="problem">01 &mdash; The invisible space, and where it comes from</h2>
+
+  <p>A browser does not draw text. It draws <strong>line boxes</strong>, and puts text inside them.</p>
+
+  <p>The height of a line box is <code>line-height</code>. The height the glyphs actually need is the font's own ascent plus descent &mdash; roughly <code>1.15</code>&ndash;<code>1.3</code>&times; the font size, and different for every typeface. When <code>line-height</code> is larger than that, CSS takes the difference, splits it in half, and adds one half above the text and one half below. That is <strong>half-leading</strong>.</p>
+
+  <p>Half-leading is invisible, it is inside your element's box, and it moves with the font. It is the reason a heading never sits where its margin says it should, the reason a button with symmetrical padding looks bottom-heavy, and the reason your <code>gap: 16px</code> reads as about 24px on screen.</p>
+
+  <div class="callout">
+    <span class="callout__k">The old workaround</span>
+    <p>Fudge it. Set <code>line-height: 1</code> and lose readable multi-line text; or hand-tune uneven padding per component; or add negative margins that break the moment someone swaps the font. All three encode one font's metrics into your layout values.</p>
+  </div>
+
+  <!-- ============ 02 ANATOMY ============ -->
+  <h2 id="anatomy">02 &mdash; Anatomy of a line box</h2>
+  <p>The diagram below is measured live from the font this page actually loaded, using the browser's own text metrics &mdash; not a drawing. Move the slider and watch the half-leading grow while the glyphs stay exactly where they are.</p>
+
+  <div class="panel wide">
+    <div class="panel__head">
+      <span class="panel__title">line-box.metrics &mdash; measured at runtime</span>
+      <span class="panel__title" id="metricOut"></span>
+    </div>
+    <div class="panel__body">
+      <div class="anatomy-wrap"><canvas id="anatomyCanvas" role="img" aria-label="Diagram of a line box showing half-leading above and below the text, with the text-top, cap height, x-height, baseline and text-bottom metric lines marked."></canvas></div>
+      <p class="note" id="anatomyFallback" hidden>Your browser could not report font metrics, so the diagram is unavailable. The tables and demos below still work.</p>
+      <div class="legend">
+        <span><i class="swatch sw-band"></i> line box (line-height)</span>
+        <span><i class="swatch sw-band2"></i> half-leading &mdash; the space that gets trimmed</span>
+        <span><i class="swatch sw-blue"></i> metric the trim can snap to</span>
+        <span><i class="swatch sw-rule"></i> font ascent / descent</span>
+      </div>
+    </div>
+    <div class="panel__foot">
+      <div class="controls">
+        <label for="lh">line-height</label>
+        <input type="range" id="lh" min="1.2" max="2.6" step="0.05" value="1.6" aria-describedby="lhOut">
+        <span class="readout" id="lhOut">1.60</span>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">Every named line in that diagram is a value you can name in <code>text-box-edge</code>: <code>text</code> is the ascent/descent pair, <code>cap</code> is the top of the capitals, <code>ex</code> is the top of the lowercase, <code>alphabetic</code> is the baseline.</p>
+
+  <h3>Glyph anatomy, in the terms the property uses</h3>
+
+  <p>A <strong>glyph</strong> is the drawn shape, not the character. One character can have many glyphs &mdash; a roman <em>a</em>, an italic <em>a</em>, a small-capital <em>a</em>, an oldstyle <em>3</em> &mdash; and one glyph can stand for several characters, the way an <em>fi</em> ligature does. Trimming measures the font, so these are the parts it can measure to:</p>
+
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Part of the letterform</th><th>What it is</th><th>Keyword</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Baseline</strong></td><td>The invisible line the glyphs sit on. Everything else is measured from here.</td><td><code>alphabetic</code></td></tr>
+        <tr><td><strong>Cap height</strong></td><td>The top of the flat capitals &mdash; <strong>H</strong>, <strong>T</strong>, <strong>E</strong>.</td><td><code>cap</code></td></tr>
+        <tr><td><strong>x-height</strong></td><td>The top of the plain lowercase &mdash; <strong>x</strong>, <strong>o</strong>, <strong>e</strong>. Usually a little over half the cap height.</td><td><code>ex</code></td></tr>
+        <tr><td><strong>Ascender</strong></td><td>The stroke rising above the x-height on <strong>b d f h k l t</strong>. In most typefaces it is slightly <em>taller</em> than the capitals.</td><td>none</td></tr>
+        <tr><td><strong>Descender</strong></td><td>The stroke dropping below the baseline on <strong>g j p q y</strong>, plus the comma and semicolon.</td><td>none</td></tr>
+        <tr><td><strong>Ascent / descent</strong></td><td>The font file&rsquo;s own declared maximum above and below the baseline. Taller than the real ascenders, because it must leave room for accents like <strong>&Aring;</strong> and <strong>&Auml;</strong>.</td><td><code>text</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Two of those rows have no keyword, and that is the whole crux of this property. <strong>Ascenders and descenders are ink</strong> &mdash; they exist only if you happen to type a <em>b</em> or a <em>p</em>. <strong>Cap height, x-height and the baseline are metrics</strong> &mdash; fixed numbers stored in the font file, present whether or not any glyph reaches them. <code>text-box-edge</code> only ever names a metric, never the ink.</p>
+
+  <p class="note">A detail that trips people up: round letters are drawn a hair beyond the flat ones so they look the same size &mdash; the <strong>o</strong> in &ldquo;box&rdquo; overshoots the <strong>x</strong> very slightly at both ends. So even the ink you can see does not sit exactly on the metric lines.</p>
+
+  <!-- ============ 03 THE FIX ============ -->
+  <h2 id="fix">03 &mdash; With and without, side by side</h2>
+
+  <p>Two identical blocks. Same font, same <code>font-size</code>, same <code>line-height</code>, zero padding. The tinted band is the element's actual box; the magenta rules are its top and bottom edges.</p>
+
+  <div class="panel wide">
+    <div class="panel__head">
+      <span class="panel__title">the core comparison</span>
+      <span class="panel__title">tint = the element box &middot; rules = its edges</span>
+    </div>
+    <div class="panel__body">
+      <div class="duo">
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--off">without</span> text-box-trim: none</p>
+          <div class="stage"><p class="spec t-none">Handgloves</p></div>
+          <pre class="code"><i>/* the default */</i>
+.title {
+  line-height: 1.6;
+  padding: 0;
+}</pre>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--on">with</span> text-box-trim: trim-both</p>
+          <div class="stage"><p class="spec t-both is-flippable">Handgloves</p></div>
+          <pre class="code">.title {
+  line-height: 1.6;
+  padding: 0;
+  <b>text-box-trim: trim-both;</b>
+  <b>text-box-edge: cap alphabetic;</b>
+}</pre>
+        </div>
+      </div>
+      <p class="kicker">The glyphs are identical. The <em>box</em> is not: on the right it stops at the cap height and the baseline, so the box now describes the ink, and any <code>gap</code>, <code>margin</code> or <code>padding</code> you add starts from the ink too.</p>
+    </div>
+    <div class="panel__foot">
+      <div class="controls">
+        <label><input type="checkbox" id="flip"> Flip trimming off everywhere (for demoing live)</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout callout--blue">
+    <span class="callout__k">The one rule to remember</span>
+    <p><code>text-box-trim</code> chooses <strong>which edges</strong> to cut. <code>text-box-edge</code> chooses <strong>where to cut them</strong>. Neither does anything alone: <code>text-box-edge</code> is inert unless <code>text-box-trim</code> is set to something other than <code>none</code>.</p>
+  </div>
+
+  <!-- ============ 04 TRIM VALUES ============ -->
+  <h2 id="trim">04 &mdash; Every value of <code>text-box-trim</code></h2>
+  <p>Four keywords. All four are shown below on the same specimen, all with <code>text-box-edge: cap alphabetic</code> so only the trim keyword differs.</p>
+
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Value</th><th>Trims the over (top) edge</th><th>Trims the under (bottom) edge</th><th>Typical use</th></tr></thead>
+      <tbody>
+        <tr><td><code>none</code></td><td>no</td><td>no</td><td>Initial value. Today's default behaviour.</td></tr>
+        <tr><td><code>trim-start</code></td><td>yes</td><td>no</td><td>Headings that must sit tight under a rule or image, but keep breathing room below.</td></tr>
+        <tr><td><code>trim-end</code></td><td>no</td><td>yes</td><td>The last line of a card or quote, so the block ends flush on the baseline.</td></tr>
+        <tr><td><code>trim-both</code></td><td>yes</td><td>yes</td><td>The workhorse. Buttons, chips, labels, anything you centre or space with <code>gap</code>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel wide">
+    <div class="panel__head"><span class="panel__title">text-box-trim &mdash; all four values</span><span class="panel__title">text-box-edge: cap alphabetic</span></div>
+    <div class="panel__body">
+      <div class="quad">
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--neutral">1</span> text-box-trim: none</p>
+          <div class="stage"><p class="spec spec--sm t-none">Trimming</p></div>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--neutral">2</span> text-box-trim: trim-start</p>
+          <div class="stage"><p class="spec spec--sm t-start is-flippable">Trimming</p></div>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--neutral">3</span> text-box-trim: trim-end</p>
+          <div class="stage"><p class="spec spec--sm t-end is-flippable">Trimming</p></div>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--neutral">4</span> text-box-trim: trim-both</p>
+          <div class="stage"><p class="spec spec--sm t-both is-flippable">Trimming</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h3>What happens with more than one line</h3>
+  <p>Trimming applies to the <strong>block</strong>, not to every line. <code>trim-start</code> affects the first line only, <code>trim-end</code> the last line only. The internal leading between lines is untouched &mdash; which is exactly what you want, because that leading is what makes a paragraph readable.</p>
+
+  <div class="panel wide">
+    <div class="panel__head"><span class="panel__title">multi-line behaviour</span><span class="panel__title">interior leading is preserved</span></div>
+    <div class="panel__body">
+      <div class="duo">
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--off">without</span></p>
+          <div class="stage"><p class="spec spec--sm t-none">Three lines of text, so you can see that only the first and last edges move when the block is trimmed.</p></div>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--on">trim-both</span></p>
+          <div class="stage"><p class="spec spec--sm t-both is-flippable">Three lines of text, so you can see that only the first and last edges move when the block is trimmed.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 05 EDGE VALUES ============ -->
+  <h2 id="edge">05 &mdash; Every value of <code>text-box-edge</code></h2>
+
+  <p><code>text-box-edge</code> takes one or two <code>&lt;text-edge&gt;</code> keywords. With two, the first is the <strong>over</strong> (block-start) edge and the second is the <strong>under</strong> (block-end) edge. Four keywords are legal on their own, applying to both edges at once: <code>auto</code>, <code>text</code>, <code>ideographic</code> and <code>ideographic-ink</code>. <code>cap</code> and <code>ex</code> cannot stand alone because they are meaningless at the bottom, and <code>alphabetic</code> cannot because it is meaningless at the top.</p>
+
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Keyword</th><th>Legal as</th><th>Trims to</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><code>auto</code></td><td>single value only</td><td>same as <code>text</code></td><td>The initial value. Effectively "no metric snapping".</td></tr>
+        <tr><td><code>text</code></td><td>over, under, or alone</td><td>the font's ascent / descent</td><td>Removes half-leading but keeps the font's own built-in ascent and descent space.</td></tr>
+        <tr><td><code>cap</code></td><td>over only</td><td>top of the capital letters</td><td>The one you want for headings, buttons and labels in Latin text.</td></tr>
+        <tr><td><code>ex</code></td><td>over only</td><td>top of the lowercase (x-height)</td><td>Very tight. Ascenders on <em>b, d, f, h, k, l</em> will overhang the box.</td></tr>
+        <tr><td><code>alphabetic</code></td><td>under only</td><td>the alphabetic baseline</td><td>Descenders on <em>g, j, p, q, y</em> will hang below the box.</td></tr>
+        <tr><td><code>ideographic</code></td><td>over, under, or alone</td><td>the ideographic em-box design edges</td><td>For CJK typesetting. <strong>Not yet in Chromium or WebKit</strong> &mdash; see below.</td></tr>
+        <tr><td><code>ideographic-ink</code></td><td>over, under, or alone</td><td>the ideographic character-face (ink) edges</td><td>Tighter than <code>ideographic</code>; hugs the strokes. <strong>Not yet in Chromium or WebKit</strong>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="note">Reading the formal grammar: <code>&lt;text-edge&gt; = [ text | ideographic | ideographic-ink ] | [ text | ideographic | ideographic-ink | cap | ex ] [ text | ideographic | ideographic-ink | alphabetic ]</code></p>
+
+  <h3>Latin combinations, rendered</h3>
+  <p>All seven panels below use <code>text-box-trim: trim-both</code>. Only <code>text-box-edge</code> changes. The word is chosen deliberately: <strong>H</strong> reaches cap height, <strong>x</strong> stops at x-height, <strong>p</strong> and <strong>g</strong> drop below the baseline, and <strong>b</strong> and <strong>d</strong> climb to the ascender.</p>
+
+  <div class="panel wide">
+    <div class="panel__head"><span class="panel__title">text-box-edge &mdash; Latin values</span><span class="panel__title">text-box-trim: trim-both throughout</span></div>
+    <div class="panel__body">
+      <div class="quad">
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--off">baseline for comparison</span> trim: none</p>
+          <div class="stage"><p class="spec spec--sm t-none">Hxbdpg</p></div>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--neutral">edge</span> auto <span class="note">(= text)</span></p>
+          <div class="stage"><p class="spec spec--sm e-auto is-flippable">Hxbdpg</p></div>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--neutral">edge</span> text</p>
+          <div class="stage"><p class="spec spec--sm e-text is-flippable">Hxbdpg</p></div>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--on">edge</span> cap alphabetic</p>
+          <div class="stage"><p class="spec spec--sm e-cap-alpha is-flippable">Hxbdpg</p></div>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--neutral">edge</span> ex alphabetic</p>
+          <div class="stage"><p class="spec spec--sm e-ex-alpha is-flippable">Hxbdpg</p></div>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--neutral">edge</span> cap text</p>
+          <div class="stage"><p class="spec spec--sm e-cap-text is-flippable">Hxbdpg</p></div>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--neutral">edge</span> ex text</p>
+          <div class="stage"><p class="spec spec--sm e-ex-text is-flippable">Hxbdpg</p></div>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--neutral">edge</span> text alphabetic</p>
+          <div class="stage"><p class="spec spec--sm e-text-alpha is-flippable">Hxbdpg</p></div>
+        </div>
+      </div>
+      <p class="kicker">Notice that <code>ex</code> and <code>alphabetic</code> deliberately let ink escape the box. That is not a bug &mdash; it is how you get optical alignment: you align to the letterform people read, and let the occasional ascender or descender overhang.</p>
+    </div>
+  </div>
+
+
+  <h3>What gets measured: metrics, not ink</h3>
+
+  <p>Because every keyword names a font metric, <strong>the trimmed box does not depend on what you type</strong>. Same font, same <code>font-size: 100px</code>, same <code>line-height: 2</code>, same <code>text-box: trim-both cap alphabetic</code>, heights read back with <code>getBoundingClientRect()</code>:</p>
+
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Element content</th><th>Trimmed height</th><th>Ink above x-height?</th><th>Ink below baseline?</th></tr></thead>
+      <tbody>
+        <tr><td><code>Hxpg</code></td><td class="num">69.28125px</td><td>yes (H)</td><td>yes (p, g)</td></tr>
+        <tr><td><code>HHH</code></td><td class="num">69.28125px</td><td>yes</td><td>no</td></tr>
+        <tr><td><code>aeo</code></td><td class="num">69.28125px</td><td>no</td><td>no</td></tr>
+        <tr><td><code>123</code></td><td class="num">69.28125px</td><td>yes</td><td>no</td></tr>
+        <tr><td><code>1,234.56</code></td><td class="num">69.28125px</td><td>yes</td><td>no</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Identical to the fractional pixel &mdash; including the row whose ink never leaves the x-height, and the two rows made only of digits. And <code>69.28125 &divide; 100 = 0.693em</code>, which is exactly Georgia&rsquo;s cap height, so the box really is cap-to-baseline. It is the same box whether the element holds capitals, lowercase, digits or punctuation, which means your layout does not shift when the copy changes.</p>
+
+  <p class="note">Untrimmed, all five are exactly 200px &mdash; <code>line-height</code> &times; <code>font-size</code>, also content-independent. Trimming does not introduce a dependency on the text; it just moves the box to a tighter pair of metrics.</p>
+
+  <h4>Numbers are the best case for <code>cap alphabetic</code></h4>
+  <p>Lining figures &mdash; the default in almost every UI typeface &mdash; are drawn at cap height and sit on the baseline, with no ascender and no descender. So <code>cap alphabetic</code> fits digits <em>exactly</em>, with nothing overhanging: a tighter fit than it manages on letters. For prices, spec figures, hour counters, stat tiles and table numerals, this is as clean as trimming gets.</p>
+  <p class="note">Two exceptions, and both change the ink rather than the box: <code>font-variant-numeric: oldstyle-nums</code> gives <strong>3 4 5 7 9</strong> real descenders, and <code>sups</code> or <code>frac</code> push glyphs above cap height.</p>
+
+  <h3>Ascenders and descenders overhang &mdash; by design</h3>
+
+  <p>Since <code>cap</code> and <code>alphabetic</code> ignore the ink, any ascender or descender in your text hangs outside the box. That is the intent: you align to the letterform the eye reads, and accept that the tail of a <em>g</em> pokes out. The tinted band is the element&rsquo;s box, so you can see exactly what escapes it.</p>
+
+  <div class="panel wide">
+    <div class="panel__head"><span class="panel__title">overhang &mdash; text-box: trim-both cap alphabetic</span><span class="panel__title">tint = the element box</span></div>
+    <div class="panel__body">
+      <div class="quad">
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--neutral">ascenders</span> bdfhklt</p>
+          <div class="stage"><p class="spec spec--sm e-cap-alpha is-flippable">bdfhklt</p></div>
+          <p class="note">Ascenders sit above cap height, so they breach the top edge.</p>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--neutral">descenders</span> gjpqy,</p>
+          <div class="stage"><p class="spec spec--sm e-cap-alpha is-flippable">gjpqy,</p></div>
+          <p class="note">Everything below the baseline falls outside the box.</p>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--neutral">both</span> Handgloves</p>
+          <div class="stage"><p class="spec spec--sm e-cap-alpha is-flippable">Handgloves</p></div>
+          <p class="note">The <em>d</em> and <em>l</em> above, the <em>g</em> below.</p>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--on">digits</span> 1,234.56</p>
+          <div class="stage"><p class="spec spec--sm e-cap-alpha is-flippable">1,234.56</p></div>
+          <p class="note">Nothing overhangs but the comma&rsquo;s tail. Lining figures fit the box exactly.</p>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--neutral">edge: text</span> Handgloves</p>
+          <div class="stage"><p class="spec spec--sm e-text is-flippable">Handgloves</p></div>
+          <p class="note">Use <code>text</code> and nothing overhangs &mdash; the font&rsquo;s ascent and descent contain every glyph, accents included. The half-leading still goes.</p>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--neutral">edge: ex alphabetic</span> Handgloves</p>
+          <div class="stage"><p class="spec spec--sm e-ex-alpha is-flippable">Handgloves</p></div>
+          <p class="note">Tighter again: now even the <em>H</em> breaks the top edge.</p>
+        </div>
+      </div>
+      <p class="kicker">Practical consequence: an overhanging descender can be clipped by an ancestor with <code>overflow: hidden</code>, and it can crowd a tight <code>gap</code> below. Check <em>g j p q y</em> and the comma on anything you trim to <code>alphabetic</code>.</p>
+    </div>
+  </div>
+
+  <h3>The ideographic values, and why they need their own keywords</h3>
+
+  <p>Everything so far &mdash; <code>cap</code>, <code>ex</code>, <code>alphabetic</code> &mdash; describes Latin letterforms sitting on a baseline. CJK type is not built that way.</p>
+
+  <p>A Han character, a kana or a hangul syllable is drawn inside a <strong>square em box</strong>: a design frame one em on a side. <strong lang="ja">&#x65E5;</strong> fills that square almost edge to edge. There is no x-height, no ascender, no descender, and the baseline is an imported idea rather than a structural one. Traditional CJK typesetting spaces characters and lines by that square &mdash; which is why Japanese manuscript paper is a literal grid of boxes, and why CJK text sets just as happily in vertical writing modes, where a square frame still works and a baseline does not.</p>
+
+  <p>So the two ideographic keywords name the two edges of that square:</p>
+
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Keyword</th><th>Trims to</th><th>OpenType baseline</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td><code>ideographic</code></td><td>The <strong>design edge</strong> of the CJK em box &mdash; the square the glyph was drawn in.</td><td><code>idtp</code> / <code>ideo</code></td><td>The full em box</td></tr>
+        <tr><td><code>ideographic-ink</code></td><td>The <strong>ink edge</strong> &mdash; the ideographic character face, where the strokes actually stop.</td><td><code>icft</code> / <code>icfb</code></td><td>A little inside the em box</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>The gap between the two exists because CJK glyphs are drawn with a small built-in margin inside their square, so adjacent characters in a dense grid never touch. <code>ideographic</code> keeps that margin, giving the even grid-like rhythm CJK readers expect. <code>ideographic-ink</code> removes it, for when you want a heading optically tight against a rule or an image.</p>
+
+  <p>These two are also the only keywords besides <code>text</code> that may be used <strong>alone</strong>, applying to the over and under edge at once &mdash; a square is symmetrical, so one keyword genuinely describes both ends. <code>text-box-edge: ideographic</code> is a complete, valid declaration.</p>
+
+  <h4>They are not implemented yet</h4>
+
+  <p class="probe probe--ideo">
+    <span class="probe__dot" aria-hidden="true"></span>
+    <span><b data-iyes>This browser supports the ideographic values.</b><b data-ino>This browser does not support the ideographic values.</b>
+    <span data-iyes>The demo below shows real ideographic trimming.</span>
+    <span data-ino>The declaration is dropped, so the demo below falls back to <code>auto</code>.</span></span>
+  </p>
+
+  <p>This is the one gap in an otherwise interoperable feature. Chromium and WebKit shipped <code>text-box-trim</code> and <code>text-box-edge</code> but <strong>deferred the two ideographic values</strong>. Firefox 154 is the first engine to support them. Measured in Chrome 151, <code>CSS.supports("text-box-edge", "ideographic")</code> returns <code>false</code>, the declaration is dropped as invalid, and the property falls back to its initial <code>auto</code>:</p>
+
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>text-box-edge</th><th>Yu Mincho</th><th>Yu Gothic</th><th>Georgia</th></tr></thead>
+      <tbody>
+        <tr><td><code>none</code> &mdash; untrimmed</td><td class="num">200px</td><td class="num">200px</td><td class="num">200px</td></tr>
+        <tr><td><code>text</code></td><td class="num">111px</td><td class="num">128px</td><td class="num">114px</td></tr>
+        <tr><td><code>ideographic</code></td><td class="num">111px</td><td class="num">128px</td><td class="num">114px</td></tr>
+        <tr><td><code>ideographic-ink</code></td><td class="num">111px</td><td class="num">128px</td><td class="num">114px</td></tr>
+        <tr><td><code>cap alphabetic</code></td><td class="num">66.219px</td><td class="num">75.094px</td><td class="num">69.281px</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="note">All rows at <code>font-size: 100px</code>, <code>line-height: 2</code>, <code>text-box-trim: trim-both</code>, heights from <code>getBoundingClientRect()</code> in Chrome 151. The two ideographic rows matching <code>text</code> to the pixel is the tell: nothing ideographic happened.</p>
+
+  <p>The hold-up is a real open question rather than an oversight. When a block mixes Latin and CJK fonts &mdash; a Japanese sentence with an English product name inside it &mdash; it is not obvious <em>which</em> font in the cascade list should supply the ideographic metrics. The CSS Working Group is still settling it in <a href="https://github.com/w3c/csswg-drafts/issues/10928" target="_blank" rel="noopener">csswg-drafts issue 10928</a>.</p>
+
+  <div class="panel wide">
+    <div class="panel__head"><span class="panel__title">text-box-edge &mdash; ideographic values</span><span class="panel__title">middle two match &ldquo;text&rdquo; unless your engine supports them</span></div>
+    <div class="panel__body">
+      <div class="quad">
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--off">trim: none</span></p>
+          <div class="stage"><p class="spec spec--sm spec--cjk t-none" lang="ja">&#x65E5;&#x672C;&#x8A9E;&#x306E;&#x7D44;&#x7248;</p></div>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--neutral">edge</span> ideographic</p>
+          <div class="stage"><p class="spec spec--sm spec--cjk e-ideo is-flippable" lang="ja">&#x65E5;&#x672C;&#x8A9E;&#x306E;&#x7D44;&#x7248;</p></div>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--neutral">edge</span> ideographic-ink</p>
+          <div class="stage"><p class="spec spec--sm spec--cjk e-ideo-ink is-flippable" lang="ja">&#x65E5;&#x672C;&#x8A9E;&#x306E;&#x7D44;&#x7248;</p></div>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--on">edge</span> text</p>
+          <div class="stage"><p class="spec spec--sm spec--cjk e-text is-flippable" lang="ja">&#x65E5;&#x672C;&#x8A9E;&#x306E;&#x7D44;&#x7248;</p></div>
+        </div>
+      </div>
+      <p class="note">Two things can flatten this demo. In Chrome, Edge and Safari the middle two cells render exactly like the fourth, because the declaration is dropped. And the ideographic metrics come from the font, so a Latin fallback with no CJK baseline data has nothing meaningful to report either &mdash; if no Japanese font is installed, all four will look alike.</p>
+    </div>
+  </div>
+
+  <h4>What to do about CJK today</h4>
+  <ul>
+    <li><strong>Use <code>text</code>.</strong> It removes the half-leading, which is the main prize, and keeps the font&rsquo;s own ascent and descent so no strokes are clipped. It works in every engine that supports the feature at all.</li>
+    <li><strong>Do not reach for <code>cap alphabetic</code> on CJK.</strong> It is valid and it will apply &mdash; but it trims a Japanese font to Latin cap height and baseline. In the table above that is a 66px box inside a 100px em, cutting well into the character square for no principled reason, and the glyphs will overhang both edges.</li>
+    <li><strong>Guard the ideographic values on their own.</strong> <code>@supports (text-box-edge: ideographic)</code> is a different test from <code>@supports (text-box-trim: trim-both)</code>: today only the second is true in Chromium, so a single blanket query will happily apply CSS that never takes effect.</li>
+  </ul>
+
+  <!-- ============ 06 SHORTHAND ============ -->
+  <h2 id="shorthand">06 &mdash; The <code>text-box</code> shorthand</h2>
+
+  <p>One property, both jobs. Initial value <code>normal</code>, which is equivalent to <code>text-box-trim: none</code> plus <code>text-box-edge: auto</code>.</p>
+
+  <pre class="code"><i>/* longhand */</i>
+.label {
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+
+<i>/* the same thing, shorthand */</i>
+.label { <b>text-box: trim-both cap alphabetic;</b> }
+
+<i>/* omit the trim keyword and it defaults to trim-both */</i>
+.label { <b>text-box: cap alphabetic;</b> }
+
+<i>/* omit the edge keywords and they default to auto */</i>
+.label { <b>text-box: trim-both;</b> }
+
+<i>/* turn it off */</i>
+.label { <b>text-box: normal;</b> }</pre>
+
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Written</th><th>text-box-trim</th><th>text-box-edge</th></tr></thead>
+      <tbody>
+        <tr><td><code>text-box: normal</code></td><td><code>none</code></td><td><code>auto</code></td></tr>
+        <tr><td><code>text-box: trim-both</code></td><td><code>trim-both</code></td><td><code>auto</code></td></tr>
+        <tr><td><code>text-box: cap alphabetic</code></td><td><code>trim-both</code></td><td><code>cap alphabetic</code></td></tr>
+        <tr><td><code>text-box: trim-start text</code></td><td><code>trim-start</code></td><td><code>text</code></td></tr>
+        <tr><td><code>text-box: trim-end cap alphabetic</code></td><td><code>trim-end</code></td><td><code>cap alphabetic</code></td></tr>
+        <tr><td><code>text-box: trim-both ex text</code></td><td><code>trim-both</code></td><td><code>ex text</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ============ 07 FORMAL ============ -->
+  <h2 id="formal">07 &mdash; Formal definitions</h2>
+
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th></th><th>text-box-trim</th><th>text-box-edge</th><th>text-box</th></tr></thead>
+      <tbody>
+        <tr><td><b>Initial value</b></td><td><code>none</code></td><td><code>auto</code></td><td><code>normal</code></td></tr>
+        <tr><td><b>Applies to</b></td><td colspan="3">block containers and inline boxes</td></tr>
+        <tr><td><b>Inherited</b></td><td colspan="3">no</td></tr>
+        <tr><td><b>Percentages</b></td><td colspan="3">n/a</td></tr>
+        <tr><td><b>Computed value</b></td><td colspan="3">the specified keyword(s)</td></tr>
+        <tr><td><b>Animation type</b></td><td colspan="3">discrete</td></tr>
+        <tr><td><b>Spec</b></td><td colspan="3">CSS Inline Layout Module Level 3 (Working Draft)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <pre class="code"><em>text-box-trim</em> = none | trim-start | trim-end | trim-both
+
+<em>text-box-edge</em> = auto | &lt;text-edge&gt;
+
+<em>&lt;text-edge&gt;</em> = [ text | ideographic | ideographic-ink ]
+           | [ text | ideographic | ideographic-ink | cap | ex ]
+             [ text | ideographic | ideographic-ink | alphabetic ]
+
+<em>text-box</em> = normal | &lt;'text-box-trim'&gt; || &lt;'text-box-edge'&gt;</pre>
+
+  <p class="note">Because it is <strong>not inherited</strong>, trimming has to be applied per component &mdash; you cannot set it once on <code>body</code> and be done. That is deliberate: a trimmed <code>body</code> would trim the page's first and last line only, which is almost never what anyone wants.</p>
+
+  <!-- ============ 08 REAL WORLD ============ -->
+  <h2 id="real">08 &mdash; Three places it changes real UI</h2>
+
+  <h3>1. Buttons stop looking bottom-heavy</h3>
+  <p>Give a button equal top and bottom padding and it reads as though the label has sunk. It has not &mdash; the label's box is taller than the label, and the descender space at the bottom is empty. The usual fix is asymmetric padding tuned by eye, which breaks on the next font change.</p>
+
+  <div class="panel wide">
+    <div class="panel__head"><span class="panel__title">button.padding</span><span class="panel__title">all three: font-size 1rem, line-height 1.5</span></div>
+    <div class="panel__body">
+      <div class="stage stage--plain">
+        <div class="btn-demo">
+          <div class="cell">
+            <p class="cell__label"><span class="tag tag--off">a</span> equal padding, untrimmed</p>
+            <button class="btn" type="button">Book a demo</button>
+            <p class="note">padding: .75rem 1.25rem</p>
+          </div>
+          <div class="cell">
+            <p class="cell__label"><span class="tag tag--neutral">b</span> the old hack</p>
+            <button class="btn btn--hack" type="button">Book a demo</button>
+            <p class="note">padding-block: .6rem .9rem &mdash; tuned by eye, font-specific</p>
+          </div>
+          <div class="cell">
+            <p class="cell__label"><span class="tag tag--on">c</span> trimmed</p>
+            <button class="btn btn--trim" type="button">Book a demo</button>
+            <p class="note">text-box: trim-both cap alphabetic + equal padding</p>
+          </div>
+        </div>
+      </div>
+      <pre class="code">.btn {
+  padding: 0.75rem 1.25rem;   <i>/* now honest: 0.75rem of real space */</i>
+  line-height: 1.5;
+  <b>text-box: trim-both cap alphabetic;</b>
+}</pre>
+      <p class="kicker">In <b>c</b> the padding value is the padding you see. Change the font and it stays true, because the browser re-reads the new font's metrics for you.</p>
+    </div>
+  </div>
+
+  <h3>2. <code>gap</code> starts meaning what it says</h3>
+  <p>A heading above a paragraph in a flex column with <code>gap: 12px</code>. Untrimmed, the visible distance is 12px plus the heading's descender space plus the paragraph's ascender space &mdash; often close to double.</p>
+
+  <div class="panel wide">
+    <div class="panel__head"><span class="panel__title">flex column, gap: 12px</span><span class="panel__title">tint = each element's box</span></div>
+    <div class="panel__body">
+      <div class="duo">
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--off">without</span></p>
+          <div class="stage stage--plain">
+            <div class="stack">
+              <p class="stack__h">Service intervals</p>
+              <p class="stack__p">Every 250 hours, or annually, whichever comes first.</p>
+            </div>
+          </div>
+        </div>
+        <div class="cell">
+          <p class="cell__label"><span class="tag tag--on">with trim-both</span></p>
+          <div class="stage stage--plain">
+            <div class="stack stack--trim">
+              <p class="stack__h">Service intervals</p>
+              <p class="stack__p">Every 250 hours, or annually, whichever comes first.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="kicker">Same <code>gap</code> in both. On the right the tinted boxes touch the ink, so 12px of gap looks like 12px &mdash; and a designer's spacing scale finally survives the handoff.</p>
+    </div>
+  </div>
+
+  <h3>3. Text centres properly next to non-text</h3>
+  <p><code>align-items: center</code> centres the label's <em>box</em>, not the label. When the box carries uneven ascender and descender space, a dot, icon or avatar beside it sits slightly off.</p>
+
+  <div class="panel wide">
+    <div class="panel__head"><span class="panel__title">chip: dot + label</span><span class="panel__title">align-items: center</span></div>
+    <div class="panel__body">
+      <div class="stage stage--plain">
+        <div class="btn-demo">
+          <div class="cell">
+            <p class="cell__label"><span class="tag tag--off">without</span></p>
+            <span class="chip"><i class="chip__dot"></i><span class="chip__label">In stock</span></span>
+          </div>
+          <div class="cell">
+            <p class="cell__label"><span class="tag tag--on">with</span></p>
+            <span class="chip chip--trim"><i class="chip__dot"></i><span class="chip__label">In stock</span></span>
+          </div>
+        </div>
+      </div>
+      <p class="note">Trimming works on inline boxes too, not just block containers &mdash; which is what makes this case work.</p>
+    </div>
+  </div>
+
+  <!-- ============ 09 SUPPORT ============ -->
+  <h2 id="support">09 &mdash; Browser support and release history</h2>
+
+  <p>Support data from <a href="https://caniuse.com/css-text-box-trim" target="_blank" rel="noopener">caniuse.com &mdash; CSS Text Box</a>, covering <code>text-box</code>, <code>text-box-trim</code> and <code>text-box-edge</code> together. Global usage of browsers with full, unflagged support: <strong>83.04%</strong>.</p>
+
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Browser</th><th>Full support from</th><th>Behind a flag in</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Safari</td><td class="ver">18.2</td><td class="ver">16.4 &ndash; 18.1</td><td><span class="pill pill--y">shipped</span> first to ship it</td></tr>
+        <tr><td>Edge</td><td class="ver">132</td><td class="ver">128 &ndash; 131</td><td><span class="pill pill--y">shipped</span></td></tr>
+        <tr><td>Chrome</td><td class="ver">133</td><td class="ver">128 &ndash; 132</td><td><span class="pill pill--y">shipped</span></td></tr>
+        <tr><td>Opera</td><td class="ver">125</td><td class="ver">117 &ndash; 124</td><td><span class="pill pill--y">shipped</span></td></tr>
+        <tr><td>Firefox</td><td class="ver">154</td><td class="ver">152 &ndash; 153</td><td><span class="pill pill--y">shipped</span> completed Baseline</td></tr>
+        <tr><td>Safari on iOS</td><td class="ver">18.2</td><td class="ver">16.4 &ndash; 18.1</td><td><span class="pill pill--y">shipped</span></td></tr>
+        <tr><td>Chrome for Android</td><td class="ver">151</td><td class="ver">&mdash;</td><td><span class="pill pill--y">shipped</span></td></tr>
+        <tr><td>Samsung Internet</td><td class="ver">&mdash;</td><td class="ver">&mdash;</td><td><span class="pill pill--n">not yet</span> tested through v30</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="note">Flag names, if you want to demo it on an older build: Chrome, Edge and Opera use <code>chrome://flags</code> &rarr; <code>#text-box-trim</code>; Firefox uses <code>layout.css.text-box.enabled</code> in <code>about:config</code>; Safari exposes it in the Develop menu's feature flags.</p>
+
+  <div class="callout">
+    <span class="callout__k">One gap inside that support</span>
+    <p>The table above covers <code>text-box-trim</code>, <code>text-box-edge</code> and the <code>text-box</code> shorthand &mdash; but <strong>not the two ideographic <code>text-box-edge</code> values</strong>. Chromium and WebKit deferred those; Firefox 154 is the first engine to ship them. Measurements and guidance in <a href="#edge">section 05</a>.</p>
+  </div>
+
+  <h3>How it got here</h3>
+  <ol class="timeline">
+    <li><div class="timeline__body"><span class="timeline__date">Mar 2023 &middot; Safari 16.4</span><span class="timeline__what">First implementation lands, <b>behind a flag</b>, as WebKit's prefixed experiment.</span></div></li>
+    <li><div class="timeline__body"><span class="timeline__date">Dec 2024 &middot; Safari 18.2</span><span class="timeline__what">First browser to ship it <b>on by default</b>, unprefixed.</span></div></li>
+    <li><div class="timeline__body"><span class="timeline__date">Jan 2025 &middot; Edge 132</span><span class="timeline__what">Chromium's implementation goes stable in Edge.</span></div></li>
+    <li><div class="timeline__body"><span class="timeline__date">Feb 2025 &middot; Chrome 133</span><span class="timeline__what">Chrome enables it by default on desktop.</span></div></li>
+    <li><div class="timeline__body"><span class="timeline__date">2025 &middot; Opera 125</span><span class="timeline__what">Follows the Chromium train.</span></div></li>
+    <li><div class="timeline__body"><span class="timeline__date">2026 &middot; Chrome for Android 151</span><span class="timeline__what">Mobile Chromium catches up.</span></div></li>
+    <li class="is-baseline"><div class="timeline__body"><span class="timeline__date">18 Aug 2026 &middot; Firefox 154</span><span class="timeline__what"><b>Baseline: newly available.</b> With Gecko shipping it unflagged, all three engines support it &mdash; the feature is now interoperable across the current versions of every major browser.</span></div></li>
+  </ol>
+
+  <div class="callout">
+    <span class="callout__k">What "Baseline newly available" means for us</span>
+    <p>Interoperable across current versions of Chrome, Edge, Firefox and Safari &mdash; but <em>not</em> across the older versions still in the wild. That is why the global figure is 83%, not 99%, and why the next section matters. It typically takes around 30 months from "newly available" to "widely available".</p>
+  </div>
+
+  <!-- ============ 10 SHIPPING ============ -->
+  <h2 id="ship">10 &mdash; Shipping it safely</h2>
+
+  <p>The good news: this degrades <strong>silently and harmlessly</strong>. An unsupporting browser ignores both declarations and renders exactly what it renders today. Nothing breaks, nothing overlaps, nothing disappears. That makes it a textbook progressive enhancement &mdash; with one catch.</p>
+
+  <p><strong>The catch:</strong> if you rewrite your padding and gap values <em>assuming</em> the trim applies, unsupporting browsers get the loose, untrimmed spacing plus your new smaller values, and the component reads as cramped. So either accept a slightly different rhythm in older browsers, or branch explicitly.</p>
+
+  <pre class="code"><i>/* Option A - enhancement only. Simplest. Old browsers keep today's look. */</i>
+.btn {
+  padding: 0.62rem 1.25rem 0.88rem;   <i>/* the hand-tuned fallback */</i>
+}
+<b>@supports (text-box-trim: trim-both)</b> {
+  .btn {
+    padding: 0.75rem 1.25rem;         <i>/* honest, symmetrical */</i>
+    text-box: trim-both cap alphabetic;
+  }
+}
+
+<i>/* Option B - one token, flipped in one place */</i>
+:root { --trim: none; }
+<b>@supports (text-box-trim: trim-both)</b> { :root { --trim: trim-both; } }
+
+.card-title {
+  text-box-trim: var(--trim);
+  text-box-edge: cap alphabetic;      <i>/* inert while --trim is none */</i>
+}</pre>
+
+  <h3>Gotchas worth saying out loud in review</h3>
+  <ul>
+    <li><strong>It is not inherited.</strong> Apply it to the component, or set it in your base layer for the elements you care about (<code>h1&ndash;h6</code>, <code>.btn</code>, <code>label</code>, <code>.chip</code>).</li>
+    <li><strong><code>text-box-edge</code> alone does nothing.</strong> Both properties, or use the shorthand.</li>
+    <li><strong><code>ex</code> and <code>alphabetic</code> let ink overhang.</strong> That is intended, but it means a tight <code>overflow: hidden</code> ancestor can clip a descender. Check <em>g, j, p, q, y</em>.</li>
+    <li><strong>Visual regression tests will fire.</strong> Every trimmed component gets shorter. Budget a screenshot-baseline refresh into the same PR.</li>
+    <li><strong>Samsung Internet has no support yet.</strong> If a meaningful slice of your traffic is Samsung Internet on Android, weight Option A above.</li>
+    <li><strong>Trimming changes box height, so it changes layout.</strong> Anything measuring element heights in JS &mdash; sticky offsets, virtualised lists, scroll spies &mdash; will read new numbers.</li>
+    <li><strong>Do not pair it with <code>line-height: 1</code>.</strong> There is nothing left to trim, and you have thrown away readability for nothing.</li>
+  </ul>
+
+  <h3>Where to apply it first</h3>
+  <p>Highest payoff, lowest risk, in order: <strong>buttons and chips</strong> (single-line, centred, most obviously wrong today), then <strong>headings inside cards</strong>, then <strong>form labels</strong>, then <strong>anything laid out with <code>gap</code></strong>. Leave long-form body copy alone &mdash; trimming a paragraph's first and last line is rarely worth the regression churn.</p>
+
+  <!-- ============ 11 CHEAT SHEET ============ -->
+  <h2 id="cheat">11 &mdash; Cheat sheet</h2>
+
+  <pre class="code"><i>/* The 90% case */</i>
+.thing { <b>text-box: trim-both cap alphabetic;</b> }
+
+<i>/* Longhand equivalent */</i>
+.thing {
+  <b>text-box-trim: trim-both;</b>   <i>/* which edges: none | trim-start | trim-end | trim-both */</i>
+  <b>text-box-edge: cap alphabetic;</b>  <i>/* where: over = text|cap|ex|ideographic|ideographic-ink */</i>
+}                                   <i>/*        under = text|alphabetic|ideographic|ideographic-ink */</i>
+
+<i>/* Guard it */</i>
+@supports (text-box-trim: trim-both) { <i>/* ... */</i> }</pre>
+
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>If you want&hellip;</th><th>Use</th></tr></thead>
+      <tbody>
+        <tr><td>A single-line label to sit exactly where its padding says</td><td><code>text-box: trim-both cap alphabetic</code></td></tr>
+        <tr><td>A heading flush to a rule above, normal space below</td><td><code>text-box: trim-start cap alphabetic</code></td></tr>
+        <tr><td>A card's last line flush to the bottom</td><td><code>text-box: trim-end cap alphabetic</code></td></tr>
+        <tr><td>Half-leading gone but the font's own ascent/descent kept</td><td><code>text-box: trim-both text</code></td></tr>
+        <tr><td>The tightest possible optical fit (ink may overhang)</td><td><code>text-box: trim-both ex alphabetic</code></td></tr>
+        <tr><td>CJK text snapped to the em-box</td><td><code>text-box: trim-both ideographic</code></td></tr>
+        <tr><td>To turn it back off</td><td><code>text-box: normal</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <hr>
+
+  <!-- ============ 12 SOURCES ============ -->
+  <h2 id="sources">12 &mdash; Sources</h2>
+  <div class="srcs">
+    <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/text-box-trim" target="_blank" rel="noopener">MDN &mdash; text-box-trim</a>
+    <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/text-box-edge" target="_blank" rel="noopener">MDN &mdash; text-box-edge</a>
+    <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/text-box" target="_blank" rel="noopener">MDN &mdash; text-box (shorthand)</a>
+    <a href="https://caniuse.com/css-text-box-trim" target="_blank" rel="noopener">caniuse.com &mdash; CSS Text Box (support table, 83.04% global)</a>
+    <a href="https://developer.mozilla.org/en-US/docs/Mozilla/Firefox/Releases/154" target="_blank" rel="noopener">Firefox 154 release notes for developers &mdash; 18 August 2026</a>
+    <a href="https://drafts.csswg.org/css-inline-3/#text-box-trim" target="_blank" rel="noopener">CSS Inline Layout Module Level 3 &mdash; specification</a>
+    <a href="https://github.com/w3c/csswg-drafts/issues/10928" target="_blank" rel="noopener">csswg-drafts #10928 &mdash; why the ideographic values are still deferred</a>
+  </div>
+  <p class="note">Support figures captured 24 August 2026. Version numbers are caniuse's; check the live table before quoting them in a decision.</p>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- live support detail ---------- */
+  var detail = document.getElementById("probeDetail");
+  if (detail && window.CSS && CSS.supports) {
+    var un = CSS.supports("text-box-trim", "trim-both");
+    var pre = CSS.supports("-webkit-text-box-trim", "trim-both");
+    var sh = CSS.supports("text-box", "trim-both cap alphabetic");
+    detail.textContent =
+      "text-box-trim: " + (un ? "yes" : "no") +
+      " / -webkit-: " + (pre ? "yes" : "no") +
+      " / shorthand: " + (sh ? "yes" : "no");
+  }
+
+  /* ---------- line-height control ---------- */
+  var lh = document.getElementById("lh");
+  var lhOut = document.getElementById("lhOut");
+  function applyLh() {
+    var v = parseFloat(lh.value);
+    document.documentElement.style.setProperty("--demo-lh", String(v));
+    lhOut.textContent = v.toFixed(2);
+    draw();
+  }
+  if (lh) { lh.addEventListener("input", applyLh); }
+
+  /* ---------- master flip ---------- */
+  var flip = document.getElementById("flip");
+  if (flip) {
+    flip.addEventListener("change", function () {
+      document.documentElement.classList.toggle("flipped", flip.checked);
+    });
+  }
+
+  /* ---------- anatomy diagram, measured from the real font ---------- */
+  var cv = document.getElementById("anatomyCanvas");
+  var fallback = document.getElementById("anatomyFallback");
+  var metricOut = document.getElementById("metricOut");
+
+  function token(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function showFallback() {
+    if (fallback) { fallback.hidden = false; }
+    if (cv && cv.style) { cv.style.display = "none"; }
+  }
+
+  function draw() {
+    try {
+      drawAnatomy();
+    } catch (err) {
+      showFallback();
+      if (window.console && console.warn) { console.warn("anatomy diagram:", err); }
+    }
+  }
+
+  function drawAnatomy() {
+    if (!cv || typeof cv.getContext !== "function") { showFallback(); return; }
+    var ctx = cv.getContext("2d");
+    if (!ctx) { showFallback(); return; }
+
+    var W = cv.clientWidth || 640;
+    var gutter = W > 660 ? 196 : 142;
+    var padX = 18;
+    var lineH = lh ? parseFloat(lh.value) : 1.6;
+    var fs = Math.max(52, Math.min(96, (W - gutter - padX * 2) * 0.30));
+    var fam = '"Newsreader", Georgia, serif';
+
+    ctx.font = "600 " + fs + "px " + fam;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    var m = ctx.measureText("Hxpg");
+    var fAsc = m.fontBoundingBoxAscent;
+    var fDesc = m.fontBoundingBoxDescent;
+    if (typeof fAsc !== "number" || !isFinite(fAsc)) {
+      fAsc = m.actualBoundingBoxAscent * 1.12;
+      fDesc = m.actualBoundingBoxDescent * 1.35;
+    }
+    var cap = ctx.measureText("H").actualBoundingBoxAscent;
+    var xh = ctx.measureText("x").actualBoundingBoxAscent;
+    if (!isFinite(fAsc) || !isFinite(cap) || cap <= 0) { showFallback(); return; }
+
+    var content = fAsc + fDesc;
+    var box = lineH * fs;
+    var half = Math.max(0, (box - content) / 2);
+    var padY = 26;
+    var H = Math.round(padY * 2 + Math.max(box, content));
+
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    cv.style.height = H + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = "600 " + fs + "px " + fam;
+
+    var boxTop = padY;
+    var boxBot = padY + box;
+    var textTop = boxTop + half;
+    var baseline = textTop + fAsc;
+    var textBot = baseline + fDesc;
+    var capY = baseline - cap;
+    var exY = baseline - xh;
+
+    var left = padX;
+    var right = W - gutter;
+
+    var cBand = token("--mag-band") || "rgba(198,0,104,.12)";
+    var cMag = token("--mag") || "#C60068";
+    var cBlue = token("--blue") || "#1B44E8";
+    var cRule = token("--rule-strong") || "#B7BEC9";
+    var cInk = token("--ink") || "#14171E";
+    var cInk3 = token("--ink-3") || "#79818F";
+
+    /* the line box, then the two half-leading bands tinted more heavily */
+    ctx.fillStyle = cBand;
+    ctx.fillRect(left, boxTop, right - left, box);
+    if (half > 0.5) {
+      var bh = boxBot - textBot;
+      ctx.fillRect(left, boxTop, right - left, half);
+      ctx.fillRect(left, boxTop, right - left, half);
+      ctx.fillRect(left, boxTop, right - left, half);
+      ctx.fillRect(left, textBot, right - left, bh);
+      ctx.fillRect(left, textBot, right - left, bh);
+      ctx.fillRect(left, textBot, right - left, bh);
+    }
+
+    /* line box edges */
+    ctx.strokeStyle = cMag;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(left, boxTop + 1); ctx.lineTo(right, boxTop + 1);
+    ctx.moveTo(left, boxBot - 1); ctx.lineTo(right, boxBot - 1);
+    ctx.stroke();
+
+    /* the glyphs */
+    ctx.fillStyle = cInk;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText("Hxpg", left + 16, baseline);
+
+    /* metric lines */
+    var items = [
+      { y: textTop, label: "text - over edge", color: cRule, dash: [5, 4] },
+      { y: capY, label: "cap", color: cBlue, dash: [] },
+      { y: exY, label: "ex", color: cBlue, dash: [] },
+      { y: baseline, label: "alphabetic - baseline", color: cBlue, dash: [] },
+      { y: textBot, label: "text - under edge", color: cRule, dash: [5, 4] }
+    ];
+
+    items.forEach(function (r) {
+      ctx.save();
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = 1;
+      ctx.setLineDash(r.dash);
+      ctx.beginPath();
+      ctx.moveTo(left, Math.round(r.y) + 0.5);
+      ctx.lineTo(right + 10, Math.round(r.y) + 0.5);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    /* label gutter: spread the labels apart, then tick back to the true line */
+    var GAP = 15;
+    var order = items.slice().sort(function (a, b) { return a.y - b.y; });
+    var ly = [];
+    order.forEach(function (r, i) {
+      ly[i] = i === 0 ? r.y : Math.max(r.y, ly[i - 1] + GAP);
+    });
+    var over = ly[ly.length - 1] - (H - 9);
+    if (over > 0) {
+      for (var k = ly.length - 1; k >= 0; k--) {
+        ly[k] -= over;
+        if (k > 0 && ly[k] - ly[k - 1] >= GAP) { break; }
+      }
+    }
+
+    ctx.font = '500 11px "IBM Plex Mono", ui-monospace, monospace';
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    order.forEach(function (r, i) {
+      ctx.save();
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(right + 10, Math.round(r.y) + 0.5);
+      ctx.lineTo(right + 20, Math.round(ly[i]) + 0.5);
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = (r.color === cRule) ? cInk3 : r.color;
+      ctx.fillText(r.label, right + 25, ly[i]);
+    });
+
+    /* half-leading callouts, right-aligned inside each band so they clear the glyphs */
+    if (half >= 13) {
+      ctx.font = '500 10px "IBM Plex Mono", ui-monospace, monospace';
+      ctx.fillStyle = cMag;
+      ctx.textAlign = "right";
+      var tag = "half-leading " + (Math.round(half * 10) / 10) + "px";
+      ctx.fillText(tag, right - 12, boxTop + half / 2);
+      ctx.fillText(tag, right - 12, textBot + (boxBot - textBot) / 2);
+      ctx.textAlign = "left";
+    }
+
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+
+    if (metricOut) {
+      metricOut.textContent =
+        "font-size " + Math.round(fs) + "px · line box " + Math.round(box) +
+        "px · ascent+descent " + Math.round(content) +
+        "px · cap " + Math.round(cap) + "px · x-height " + Math.round(xh) + "px";
+    }
+  }
+
+  /* redraw on resize, theme change and font load */
+  var raf = null;
+  function schedule() {
+    if (raf) { cancelAnimationFrame(raf); }
+    raf = requestAnimationFrame(function () { raf = null; draw(); });
+  }
+
+  window.addEventListener("resize", schedule);
+  if (window.matchMedia) {
+    var mq = window.matchMedia("(prefers-color-scheme: dark)");
+    if (mq.addEventListener) { mq.addEventListener("change", schedule); }
+    else if (mq.addListener) { mq.addListener(schedule); }
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(schedule).observe(document.documentElement, {
+      attributes: true, attributeFilter: ["data-theme", "class"]
+    });
+  }
+  if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+    document.fonts.ready.then(schedule);
+  }
+  schedule();
+})();
+</script>
+</body>
+</html>
